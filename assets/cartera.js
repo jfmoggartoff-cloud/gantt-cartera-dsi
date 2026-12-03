@@ -4,15 +4,31 @@
    - Ignora filtros y filas ocultas: lee el valor de cada celda.
    - Cruza el director de proyecto desde la hoja «Reporte» por nombre del proyecto. */
 const CARTERA = (() => {
-  const MACROS = [
-    { k: 'Transporte', c: '#00AC69' },
-    { k: 'Energía', c: '#F1CB00' },
-    { k: 'Agua y saneamiento', c: '#0070B7' },
-    { k: 'Salud y educación', c: '#73B1D8' },
-    { k: 'Inmuebles', c: '#755C83' },
-    { k: 'Minería y telecomunicaciones', c: '#575756' },
-    { k: 'Otros', c: '#9FA1A2' }
-  ];
+  /* Sectores: se usan tal como vienen en la columna «Subsector» del Excel, sin agruparlos.
+     Cada sector conocido tiene un color fijo (tonos de los colores sectoriales del Manual, pág. 44);
+     uno nuevo toma un color de la paleta de reserva. MACROS se rellena con los sectores de la cartera cargada. */
+  const COLORES = {
+    vial: '#00AC69', ferroviario: '#007A4D', puertos: '#26A69A', aeropuertos: '#8BC34A', viasnavegables: '#00838F', telefericos: '#9E9D24',
+    aguaysaneamiento: '#0070B7', irrigacion: '#004A7C',
+    salud: '#73B1D8', educacion: '#5C6BC0',
+    transmisionelectrica: '#F1CB00', generacionelectrica: '#E58A00', distribucionelectrica: '#B8860B', hidrocarburos: '#8D6E63',
+    mineria: '#575756', telecomunicaciones: '#A05195',
+    inmuebles: '#755C83', inmueblescomerciales: '#BA68C8', inmueblesresidenciales: '#9575CD', inmueblesindustrialesylogisticos: '#4A3B57'
+  };
+  const RESERVA = ['#3F51B5', '#00897B', '#6D4C41', '#AD1457', '#558B2F', '#F57F17', '#455A64', '#7E57C2', '#0097A7', '#827717'];
+  const MACROS = [];
+  function colorSector(s) {
+    const k = clave(s);
+    if (COLORES[k]) return COLORES[k];
+    if (!k || k === 'sinsector') return '#9FA1A2';
+    let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return RESERVA[h % RESERVA.length];
+  }
+  function sectores(items) {
+    MACROS.length = 0;
+    [...new Set(items.map(i => i.macro))].sort((a, b) => a.localeCompare(b, 'es')).forEach(k => MACROS.push({ k, c: colorSector(k) }));
+    return MACROS;
+  }
   const MODALIDADES = {
     IEA: 'Iniciativa Estatal Autofinanciada', IEC: 'Iniciativa Estatal Cofinanciada',
     IPA: 'Iniciativa Privada Autofinanciada', IPC: 'Iniciativa Privada Cofinanciada',
@@ -26,16 +42,8 @@ const CARTERA = (() => {
   const clave = s => norm(s).replace(/[^a-z0-9]/g, '');
   const p2 = n => String(n).padStart(2, '0');
 
-  function macroDe(sub) {
-    const s = norm(sub);
-    if (/miner|telecom/.test(s)) return 'Minería y telecomunicaciones';
-    if (/vial|carreter|puerto|aeropuert|ferrov|navegable|teleferic|telecabina|transporte|metro/.test(s)) return 'Transporte';
-    if (/transmision|generacion|distribucion|hidrocarb|electric|energ|gas/.test(s)) return 'Energía';
-    if (/agua|saneamiento|irrigacion|riego|tierras/.test(s)) return 'Agua y saneamiento';
-    if (/salud|educacion|hospital/.test(s)) return 'Salud y educación';
-    if (/inmueble|vivienda|residencial|comercial|industrial|logistic/.test(s)) return 'Inmuebles';
-    return 'Otros';
-  }
+  // El sector es el texto de la columna «Subsector» del Excel, sin agrupar.
+  const macroDe = sub => limpia(sub) || 'Sin sector';
 
   /* Hito: {f:'AAAA-MM-DD' fecha de referencia, p:'d'|'q'|'s'|'y', l:'II Trim. 2027', c:'II Trim. 27', r:dato original} */
   function hito(v) {
@@ -255,5 +263,5 @@ const CARTERA = (() => {
     };
   }
 
-  return { interpretar, MACROS, MODALIDADES, macroDe, hito, norm, limpia, ROM };
+  return { interpretar, MACROS, MODALIDADES, macroDe, colorSector, sectores, hito, norm, limpia, ROM };
 })();

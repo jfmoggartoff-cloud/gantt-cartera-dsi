@@ -10,7 +10,7 @@ const EXPORTAR = (() => {
   const LOGO_VB = [77.085, 186.558, 687.719, 222.16];
   const logoSvg = cls => `<svg class="${cls}" viewBox="${LOGO_VB.join(' ')}" role="img" aria-label="PROINVERSIÓN">${LOGO.map(([c, eo, d]) => `<path fill="${c}"${eo ? ' fill-rule="evenodd"' : ''} d="${d}"/>`).join('')}</svg>`;
 
-  const color = k => (CARTERA.MACROS.find(m => m.k === k) || CARTERA.MACROS[6]).c;
+  const color = k => CARTERA.colorSector(k);
   function mezcla(hex, t) { // t = fracción de color (1 = puro)
     const h = hex.replace('#', ''), c = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
     return c.map(v => Math.round(v * t + 255 * (1 - t)).toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -24,7 +24,7 @@ const EXPORTAR = (() => {
   function excel(v) {
     const { y0, y1 } = v.rango, nq = (y1 - y0 + 1) * 4;
     const qi = f => { if (!f) return -1; const [y, m] = ymd(f); return (y - y0) * 4 + Math.floor((m - 1) / 3); };
-    const FIJAS = ['N°', 'Proyecto', 'Sector', 'Subsector', 'Director de proyecto', 'Iniciativa', 'Fase', 'Monto de proyecto (US$ MM)', 'Inicio de transacción (Convocatoria / DI)', 'Adjudicación directa (AD)', 'Adjudicación por concurso (AC)'];
+    const FIJAS = ['N°', 'Proyecto', 'Sector', 'Director de proyecto', 'Iniciativa', 'Fase', 'Monto de proyecto (US$ MM)', 'Inicio de transacción (Convocatoria / DI)', 'Adjudicación directa (AD)', 'Adjudicación por concurso (AC)'];
     const F = FIJAS.length, nc = F + nq;
     const S = {
       tit: { bold: true, size: 16, color: 'C3261F' }, sub: { size: 10, color: '575756' }, ley: { size: 9, color: '575756', italic: true },
@@ -55,7 +55,7 @@ const EXPORTAR = (() => {
       if (it) {
         n++;
         Object.assign(fila, [
-          { v: n, s: S.txtc }, { v: it.nombre, s: S.txt }, { v: it.macro, s: S.txt }, { v: it.subsector, s: S.txt },
+          { v: n, s: S.txtc }, { v: it.nombre, s: S.txt }, { v: it.macro, s: S.txt },
           { v: it.director || 'Sin director asignado', s: S.txt }, { v: it.tipo + (it.modalidad && it.tipo !== 'Adenda' ? ` (${it.modalidad})` : ''), s: S.txt },
           { v: it.fase, s: S.txt }, { v: it.monto, s: S.num },
           { v: it.ini ? it.ini.l : '', s: S.txtc }, { v: it.ad ? it.ad.l : '', s: S.txtc }, { v: it.ac ? it.ac.l : '', s: S.txtc }]);
@@ -83,12 +83,12 @@ const EXPORTAR = (() => {
       }
       g.items.forEach(it => { filas[r++] = filaGantt(it); });
     });
-    const anchos = [5, 42, 18, 20, 30, 20, 14, 13, 16, 14, 14, ...Array(nq).fill(4.6)];
+    const anchos = [5, 42, 24, 30, 20, 14, 13, 16, 14, 14, ...Array(nq).fill(4.6)];
 
-    const D = ['Cód. Vertix', 'Proyecto', 'Sección del Excel', 'Sector', 'Subsector', 'Modalidad', 'Iniciativa', 'Origen', 'Fase', 'Titular (EPTP)', 'Regiones', 'Director de proyecto', 'Dirección', 'Monto de inversión (US$ MM)', 'Monto de proyecto (US$ MM)', 'Convocatoria / DI (dato original)', 'AD (dato original)', 'AC (dato original)', 'Fecha de referencia inicio', 'Fecha de referencia adjudicación', 'Plazo de contrato (años)'];
+    const D = ['Cód. Vertix', 'Proyecto', 'Sección del Excel', 'Sector (Subsector en el Excel)', 'Modalidad', 'Iniciativa', 'Origen', 'Fase', 'Titular (EPTP)', 'Regiones', 'Director de proyecto', 'Dirección', 'Monto de inversión (US$ MM)', 'Monto de proyecto (US$ MM)', 'Convocatoria / DI (dato original)', 'AD (dato original)', 'AC (dato original)', 'Fecha de referencia inicio', 'Fecha de referencia adjudicación', 'Plazo de contrato (años)'];
     const datos = [D.map(t => ({ v: t, s: S.th }))];
     v.grupos.forEach(g => g.items.forEach(it => datos.push([
-      it.cod, it.nombre, it.seccion, it.macro, it.subsector, it.modalidad, it.tipo, it.origen, it.fase, it.eptp, it.regiones,
+      it.cod, it.nombre, it.seccion, it.macro, it.modalidad, it.tipo, it.origen, it.fase, it.eptp, it.regiones,
       it.director || '', it.direccion || '', { v: it.minv, s: { num: '0.0' } }, { v: it.monto, s: { num: '0.0' } },
       it.convR, it.adR, it.acR, fmtF(it.ini?.f), fmtF(it.fin?.f), it.plazo || ''].map(x => (x && typeof x === 'object' ? x : { v: x ?? '' })))));
 
@@ -100,7 +100,7 @@ const EXPORTAR = (() => {
 
     return XLSX_MIN.crearLibro([
       { nombre: 'Gantt', filas, altos, combinar, anchos, fijar: { r: 6, c: 2 }, sinCuadricula: true },
-      { nombre: 'Datos', filas: datos, anchos: [10, 44, 18, 18, 22, 10, 10, 14, 14, 22, 30, 30, 28, 14, 14, 16, 12, 12, 14, 14, 10], fijar: { r: 1, c: 2 } },
+      { nombre: 'Datos', filas: datos, anchos: [10, 44, 18, 26, 10, 10, 14, 14, 22, 30, 30, 28, 14, 14, 16, 12, 12, 14, 14, 10], fijar: { r: 1, c: 2 } },
       { nombre: 'Eventos y notas', filas: ev, anchos: [12, 12, 20, 36, 40, 20, 60], fijar: { r: 1 } }
     ]);
   }
@@ -126,17 +126,19 @@ const EXPORTAR = (() => {
       doc.texto(lx, 36, 'Cartera de proyectos – Gantt de transacción', { size: 17, bold: true, color: '#C3261F' });
       doc.texto(lx, 50, PDF_MIN.corta(v.desc, Wp - lx - M - 10, 8.5), { size: 8.5, color: '#575756' });
       // leyenda
-      let x = M, y = 74;
-      CARTERA.MACROS.filter(m => v.macrosUsados.includes(m.k)).forEach(m => {
-        doc.rect(x, y - 7, 14, 7, { fill: m.c }); doc.texto(x + 18, y, m.k, { size: 8 }); x += 26 + PDF_MIN.ancho(m.k, 8);
-      });
-      x += 10;
+      let x = M, y = 70;
       marca(doc, 'ini', x + 4, y - 3.5); doc.texto(x + 12, y, 'Inicio de transacción (Convocatoria / DI)', { size: 8 }); x += 180;
       marca(doc, 'ad', x + 4, y - 3.5); doc.texto(x + 12, y, 'Adjudicación directa', { size: 8 }); x += 100;
       marca(doc, 'ac', x + 4, y - 3.5); doc.texto(x + 12, y, 'Adjudicación por concurso', { size: 8 }); x += 125;
-      doc.rect(x, y - 8, 14, 9, { fill: '#161A1D' }); doc.texto(x + 7, y - 1, 'EV', { size: 5.5, bold: true, color: '#FFFFFF', align: 'center' }); doc.texto(x + 18, y, 'Evento o nota DSI', { size: 8 });
+      doc.rect(x, y - 8, 14, 9, { fill: '#161A1D' }); doc.texto(x + 7, y - 1, 'EV', { size: 5.5, bold: true, color: '#FFFFFF', align: 'center' }); doc.texto(x + 18, y, 'Evento o nota DSI', { size: 8 }); x += 100;
+      // sectores (tal como vienen en el Excel), en varias líneas si hace falta
+      CARTERA.MACROS.filter(m => v.macrosUsados.includes(m.k)).forEach(m => {
+        const w = 22 + PDF_MIN.ancho(m.k, 7.5);
+        if (x + w > Wp - M) { x = M; y += 11; }
+        doc.rect(x, y - 6.5, 12, 6.5, { fill: m.c }); doc.texto(x + 15, y, m.k, { size: 7.5 }); x += w;
+      });
       // encabezado de tabla
-      const hy = 88;
+      const hy = Math.max(88, y + 12);
       doc.rect(M, hy, Wp - 2 * M, 26, { fill: '#575756' });
       doc.texto(LX + 4, hy + 16, 'Proyecto', { size: 8, bold: true, color: '#FFFFFF' });
       doc.texto(LX + CN + 4, hy + 16, 'Director de proyecto', { size: 8, bold: true, color: '#FFFFFF' });
@@ -151,7 +153,7 @@ const EXPORTAR = (() => {
       }
       doc.texto(M, Hp - 16, `Fuente: ${v.meta.archivo || 'Excel de cartera'} (hoja «${v.meta.hoja}»), cargado el ${v.meta.cargado}. Fechas en trimestre o año se ubican a mitad del periodo. Montos en millones de US$.`, { size: 7, color: '#575756' });
       doc.texto(Wp - M, Hp - 16, `Generado el ${fmtF(v.hoy)} · Página ${pag}`, { size: 7, color: '#575756', align: 'right' });
-      return top0;
+      return hy + 30;
     }
     function fondo(yA, yB) {
       for (let y = y0; y <= y1; y++) {

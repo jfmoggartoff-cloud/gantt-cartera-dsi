@@ -153,8 +153,12 @@ function preparar() {
   if (!DATA) { ITEMS = []; return; }
   ITEMS = DATA.items.map(it => {
     const m = AJ.directores[it.id];
-    return m ? Object.assign({}, it, { director: m, dirManual: true }) : it;
+    // Sector = columna «Subsector» del Excel, sin agrupar (también corrige datos guardados con la agrupación anterior)
+    return Object.assign({}, it, { macro: CARTERA.macroDe(it.subsector) }, m ? { director: m, dirManual: true } : {});
   });
+  CARTERA.sectores(ITEMS);
+  S.sub = false;
+  S.sect = S.sect.filter(k => CARTERA.MACROS.some(m => m.k === k));
   const ys = ITEMS.flatMap(i => [i.ini && i.ini.f, i.fin && i.fin.f]).filter(Boolean).map(f => +f.slice(0, 4));
   R.y0 = Math.max(ANIO_ACT - 3, Math.min(ANIO_ACT, ...ys));
   R.y1 = Math.max(2030, ...ys);
@@ -169,8 +173,7 @@ function preparar() {
   const fases = [...new Set(ITEMS.map(i => i.fase).filter(Boolean))].sort();
   $('#sFase').innerHTML = `<option value="">Todas</option>${fases.map(f => `<option>${esc(f)}</option>`).join('')}`;
   $('#sFase').value = S.fase;
-  const usados = new Set(ITEMS.map(i => i.macro));
-  $('#cSect').innerHTML = CARTERA.MACROS.filter(m => usados.has(m.k)).map(m => `<button type="button" class="chip" style="--c:${m.c}" data-s="${esc(m.k)}" aria-pressed="${S.sect.includes(m.k)}"><i></i>${esc(m.k)}</button>`).join('');
+  $('#cSect').innerHTML = CARTERA.MACROS.map(m => `<button type="button" class="chip" style="--c:${m.c}" data-s="${esc(m.k)}" aria-pressed="${S.sect.includes(m.k)}"><i></i>${esc(m.k)}</button>`).join('');
 }
 
 function rango(it) {
@@ -195,21 +198,21 @@ function agrupar(lista) {
   const porIni = (a, b) => k(a).localeCompare(k(b)) || (a.fin ? a.fin.f : '9999').localeCompare(b.fin ? b.fin.f : '9999') || a.nombre.localeCompare(b.nombre, 'es');
   const porFin = (a, b) => (a.fin ? a.fin.f : '9999').localeCompare(b.fin ? b.fin.f : '9999') || porIni(a, b);
   const porMonto = (a, b) => (b.monto || 0) - (a.monto || 0) || porIni(a, b);
-  const sector = it => (S.sub ? it.subsector : it.macro);
+  const sector = it => it.macro;
   let grupo = null, cmp = porIni, ordGr = null;
   const suma = g => g.items.reduce((a, i) => a + (i.monto || 0), 0);
   const ordMacro = (a, b) => { const ia = CARTERA.MACROS.findIndex(m => m.k === a.k), ib = CARTERA.MACROS.findIndex(m => m.k === b.k); return ia - ib || a.k.localeCompare(b.k, 'es'); };
   switch (S.orden) {
     case 'adj': cmp = porFin; break;
     case 'monto': cmp = porMonto; break;
-    case 'sector': grupo = sector; cmp = porIni; ordGr = S.sub ? (a, b) => a.k.localeCompare(b.k, 'es') : ordMacro; break;
+    case 'sector': grupo = sector; cmp = porIni; ordGr = ordMacro; break;
     case 'sector-monto': grupo = sector; cmp = porMonto; ordGr = (a, b) => suma(b) - suma(a); break;
     case 'director': grupo = it => (it.director ? titulo(it.director) : SIN_DIR); cmp = porIni; ordGr = (a, b) => (a.k === SIN_DIR) - (b.k === SIN_DIR) || a.k.localeCompare(b.k, 'es'); break;
   }
   if (!grupo) return [{ k: null, items: lista.slice().sort(cmp) }];
   const m = new Map();
   lista.forEach(it => { const g = grupo(it); if (!m.has(g)) m.set(g, []); m.get(g).push(it); });
-  return [...m].map(([g, items]) => ({ k: g, macro: S.sub || S.orden === 'director' ? null : g, items: items.sort(cmp) })).sort(ordGr);
+  return [...m].map(([g, items]) => ({ k: g, macro: S.orden === 'director' ? null : g, items: items.sort(cmp) })).sort(ordGr);
 }
 const colorGrupo = g => (g.macro ? color(g.macro) : g.items[0] && S.orden !== 'director' ? color(g.items[0].macro) : '#575756');
 function notasDe(pid) { return NOTAS.filter(n => (n.pid || '') === pid).sort((a, b) => a.fecha.localeCompare(b.fecha)); }
@@ -305,7 +308,7 @@ function renderGantt(grupos) {
   const porMes = S.ppm >= MES_DESDE;
   g.style.setProperty('--q', (porMes ? S.ppm : 3 * S.ppm) + 'px');
   g.style.setProperty('--y', 12 * S.ppm + 'px');
-  let h = '<div class="gh"><div class="gl">Proyecto · subsector · director · monto</div><div class="gt">';
+  let h = '<div class="gh"><div class="gl">Proyecto · sector · director · monto</div><div class="gt">';
   for (let y = R.y0; y <= R.y1; y++) {
     const on = String(y) === S.anio;
     h += `<div class="yr${on ? ' on' : ''}" style="left:${(y - R.y0) * 12 * S.ppm}px;width:${12 * S.ppm}px">${y}</div>`;
@@ -392,7 +395,7 @@ function renderControles() {
   document.querySelectorAll('#sAnio button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === S.anio));
   document.querySelectorAll('#sVista button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.vista));
   document.querySelectorAll('#cSect .chip').forEach(b => b.setAttribute('aria-pressed', S.sect.includes(b.dataset.s)));
-  $('#sOrden').value = S.orden; $('#kSub').checked = S.sub; $('#kAdendas').checked = S.adendas; $('#sTipo').value = S.tipo;
+  $('#sOrden').value = S.orden; $('#kAdendas').checked = S.adendas; $('#sTipo').value = S.tipo;
   $('#sDir').value = S.dir; $('#sFase').value = S.fase;
   const n = (S.sect.length ? 1 : 0) + !!S.dir + !!S.tipo + !!S.fase + !S.adendas + !!S.q;
   $('#nFiltros').textContent = n ? n : '';
@@ -410,7 +413,7 @@ function abrirFicha(id) {
   const dirs = [...new Set(ITEMS.flatMap(i => (i.director ? i.director.split(' / ') : [])))].sort((a, b) => a.localeCompare(b, 'es'));
   d.innerHTML = `<div class="dh"><h2 id="fichaTit">${esc(it.nombre)}${it.nombreLargo && it.nombreLargo !== it.nombre ? `<span class="sub">${esc(it.nombreLargo)}</span>` : ''}</h2><button type="button" class="x" data-cerrar aria-label="Cerrar">×</button></div>
   <div class="db">
-    <div class="tags"><span class="tag" style="--c:${c}"><i></i>${esc(it.macro)} · ${esc(it.subsector)}</span><span class="tag">${esc(tipoLargo(it))}</span>${it.fase ? `<span class="tag">Fase: ${esc(it.fase)}</span>` : ''}${it.origen ? `<span class="tag">${esc(it.origen)}</span>` : ''}</div>
+    <div class="tags"><span class="tag" style="--c:${c}"><i></i>${esc(it.macro)}</span><span class="tag">${esc(tipoLargo(it))}</span>${it.fase ? `<span class="tag">Fase: ${esc(it.fase)}</span>` : ''}${it.origen ? `<span class="tag">${esc(it.origen)}</span>` : ''}</div>
     <div class="lin">${hitoCaja('ini', it.tipo === 'Privada' ? 'Declaratoria de Interés' : 'Convocatoria', it.ini, it.convR)}${hitoCaja('ad', 'Adjudicación directa', it.ad, it.adR)}${hitoCaja('ac', 'Adjudicación por concurso', it.ac, it.acR)}</div>
     <dl class="kv">
       <dt>Director de proyecto</dt><dd id="fDir">${it.director ? esc(titulo(it.director)) : `<span class="sd">${SIN_DIR}</span>`}${it.dirManual ? ' <small style="color:var(--ink2)">(asignado en esta herramienta)</small>' : it.cruce === 'aproximado' ? ' <small style="color:var(--ink2)">(cruce aproximado por nombre)</small>' : ''}${PERM.cartera ? ` <button type="button" class="lnk" id="bDir" style="min-height:0">Cambiar</button>` : ''}</dd>
@@ -570,7 +573,6 @@ $('#sAnio').addEventListener('click', e => { const b = e.target.closest('[data-a
 $('#sVista').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.vista = b.dataset.v; render(true); });
 $('#sOrden').onchange = e => { S.orden = e.target.value; S.col = []; render(); };
 $('#cSect').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const k = b.dataset.s; S.sect = S.sect.includes(k) ? S.sect.filter(x => x !== k) : S.sect.concat(k); render(); });
-$('#kSub').onchange = e => { S.sub = e.target.checked; if (S.sub && !/sector/.test(S.orden)) S.orden = 'sector'; render(); };
 $('#kAdendas').onchange = e => { S.adendas = e.target.checked; render(); };
 $('#sDir').onchange = e => { S.dir = e.target.value; render(); };
 $('#sTipo').onchange = e => { S.tipo = e.target.value; render(); };
