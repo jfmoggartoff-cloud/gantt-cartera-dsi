@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gantt de cartera DSI</title>
+<link rel="stylesheet" href="assets/fuentes.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span id="logo"></span>
+    <div>
+      <h1>Cartera de proyectos 2026–2030<span>Gantt de transacción · Dirección de Servicios al Inversionista</span></h1>
+      <p id="fuente" class="fuente">Cargando la cartera…</p>
+    </div>
+  </div>
+  <div class="acciones">
+    <button id="bNota" class="btn" type="button">+ Evento o nota</button>
+    <button id="bXlsx" class="btn" type="button">Exportar Excel</button>
+    <button id="bPdf" class="btn" type="button">Exportar PDF</button>
+    <button id="bBase" class="btn" type="button" hidden title="Descarga datos/cartera.js con la cartera, las notas y los ajustes de este navegador, para publicarlo en el repositorio">Descargar base de datos</button>
+    <label id="bCargar" class="btn pri" tabindex="0"><input type="file" id="fArchivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>Actualizar con nuevo Excel</label>
+  </div>
+  <i class="accent" aria-hidden="true"></i>
+</header>
+
+<section class="ctrl" id="ctrl" aria-label="Controles del Gantt">
+  <div class="grupo-ctrl"><span class="et" id="etAnio">Proyectos en transacción durante</span><div class="seg" id="sAnio" role="group" aria-labelledby="etAnio"></div></div>
+  <label class="grupo-ctrl"><span class="et">Ordenar y agrupar</span>
+    <select id="sOrden">
+      <option value="inicio">Por fecha de inicio de transacción</option>
+      <option value="adj">Por fecha de adjudicación</option>
+      <option value="sector">Por sector (y fecha)</option>
+      <option value="monto">Por monto de proyecto</option>
+      <option value="sector-monto">Por sector y monto</option>
+      <option value="director">Por director de proyecto</option>
+    </select></label>
+  <div class="grupo-ctrl"><span class="et" id="etVista">Vista</span><div class="seg" id="sVista" role="group" aria-labelledby="etVista">
+    <button type="button" data-v="gantt" aria-pressed="true">Gantt</button><button type="button" data-v="lista" aria-pressed="false">Fichas</button></div></div>
+  <details class="filtros" id="dFiltros">
+    <summary>Filtros <b id="nFiltros"></b></summary>
+    <div class="fgrid">
+      <div class="grupo-ctrl"><span class="et">Sector</span><div class="chips" id="cSect"></div></div>
+      <label class="chk"><input type="checkbox" id="kSub"> Detalle por subsector</label>
+      <label class="grupo-ctrl"><span class="et">Director de proyecto</span><select id="sDir"></select></label>
+      <label class="grupo-ctrl"><span class="et">Iniciativa</span><select id="sTipo"><option value="">Todas</option><option value="Estatal">Estatal (concurso)</option><option value="Privada">Privada (DI)</option><option value="Adenda">Adendas</option></select></label>
+      <label class="grupo-ctrl"><span class="et">Fase</span><select id="sFase"></select></label>
+      <label class="chk"><input type="checkbox" id="kAdendas" checked> Incluir adendas</label>
+      <label class="grupo-ctrl busca"><span class="et">Buscar</span><input type="search" id="tBusca" placeholder="Proyecto, región, titular…"></label>
+      <button id="bLimpiar" class="lnk" type="button">Limpiar filtros</button>
+    </div>
+  </details>
+</section>
+
+<section class="kpis" id="kpis" aria-label="Indicadores"></section>
+
+<div class="barra-gantt">
+  <div class="leyenda" id="leyenda"></div>
+  <div class="zoom" id="zoom"><span class="et">Escala</span><button type="button" data-z="-1" aria-label="Alejar">−</button><button type="button" data-z="1" aria-label="Acercar">+</button></div>
+</div>
+<main>
+  <div id="gwrap" class="gwrap"><div id="gantt" class="gantt"><div class="cargando">Cargando la cartera…</div></div></div>
+  <p class="pista" id="pista">Haga clic en una barra o en un nombre para ver la ficha. Haga clic en un espacio vacío de la línea de tiempo para registrar un evento o nota en esa fecha.</p>
+  <div id="lista" class="lista" hidden></div>
+</main>
+
+<section class="secc" id="secTri">
+  <h2 id="tTri">Hitos por trimestre</h2>
+  <p id="pTri"></p>
+  <div class="tri" id="tri"></div>
+</section>
+
+<section class="secc" id="secAgenda">
+  <h2>Agenda de promoción</h2>
+  <p id="pAgenda">Lanzamientos, market sounding, ruedas de negocios, roadshows, reuniones bilaterales y viajes de promoción registrados por el equipo.</p>
+  <div class="ag" id="agenda"></div>
+</section>
+
+<footer>
+  <div id="pie"></div>
+  <details><summary>Cómo se interpreta el Excel</summary>
+    <ul>
+      <li>Se lee la hoja de cartera por sus encabezados («Proyectos», «Subsector», «Convocatoria/DI», «AD», «AC», etc.), aunque tenga filtros o filas ocultas.</li>
+      <li>Inicio de transacción: Convocatoria (iniciativas estatales) o Declaratoria de Interés (iniciativas privadas). Fin: adjudicación por concurso (AC) o directa (AD).</li>
+      <li>Las fechas en trimestre («IV.T.26») o año («2029») se ubican a mitad del periodo y se muestran con el dato original («IV Trim. 2026»).</li>
+      <li>El director de proyecto se cruza por nombre desde la hoja «Reporte». Si no se encuentra, puede asignarse en la ficha.</li>
+      <li>El filtro de año muestra los proyectos cuya transacción (de inicio a adjudicación) se cruza con ese año.</li>
+    </ul>
+  </details>
+</footer>
+
+<div id="tip" class="tip" hidden></div>
+<dialog id="dFicha" aria-labelledby="fichaTit"></dialog>
+<dialog id="dNota" aria-labelledby="notaTit"></dialog>
+<dialog id="dCarga" aria-labelledby="cargaTit"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/xlsx.js"></script>
+<script src="assets/cartera.js"></script>
+<script src="assets/pdf.js"></script>
+<script src="assets/exportar.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
