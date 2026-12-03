@@ -193,7 +193,7 @@ function filtrar() {
     return true;
   });
 }
-function agrupar(lista) {
+function agrupar(lista, orden = S.orden) {
   const k = it => (it.ini ? it.ini.f : it.fin ? it.fin.f : '9999');
   const porIni = (a, b) => k(a).localeCompare(k(b)) || (a.fin ? a.fin.f : '9999').localeCompare(b.fin ? b.fin.f : '9999') || a.nombre.localeCompare(b.nombre, 'es');
   const porFin = (a, b) => (a.fin ? a.fin.f : '9999').localeCompare(b.fin ? b.fin.f : '9999') || porIni(a, b);
@@ -202,7 +202,7 @@ function agrupar(lista) {
   let grupo = null, cmp = porIni, ordGr = null;
   const suma = g => g.items.reduce((a, i) => a + (i.monto || 0), 0);
   const ordMacro = (a, b) => { const ia = CARTERA.MACROS.findIndex(m => m.k === a.k), ib = CARTERA.MACROS.findIndex(m => m.k === b.k); return ia - ib || a.k.localeCompare(b.k, 'es'); };
-  switch (S.orden) {
+  switch (orden) {
     case 'adj': cmp = porFin; break;
     case 'monto': cmp = porMonto; break;
     case 'sector': grupo = sector; cmp = porIni; ordGr = ordMacro; break;
@@ -212,7 +212,7 @@ function agrupar(lista) {
   if (!grupo) return [{ k: null, items: lista.slice().sort(cmp) }];
   const m = new Map();
   lista.forEach(it => { const g = grupo(it); if (!m.has(g)) m.set(g, []); m.get(g).push(it); });
-  return [...m].map(([g, items]) => ({ k: g, macro: S.orden === 'director' ? null : g, items: items.sort(cmp) })).sort(ordGr);
+  return [...m].map(([g, items]) => ({ k: g, macro: orden === 'director' ? null : g, items: items.sort(cmp) })).sort(ordGr);
 }
 const colorGrupo = g => (g.macro ? color(g.macro) : g.items[0] && S.orden !== 'director' ? color(g.items[0].macro) : '#575756');
 function notasDe(pid) { return NOTAS.filter(n => (n.pid || '') === pid).sort((a, b) => a.fecha.localeCompare(b.fecha)); }
@@ -538,12 +538,12 @@ async function procesarArchivo(nombre, buf) {
 }
 
 /* ---------- Exportaciones ---------- */
-function vistaExport() {
+function vistaExport(orden = S.orden) {
   const l = filtrar();
   const conDir = it => Object.assign({}, it, { director: it.director ? titulo(it.director) : '', direccion: titulo(it.direccion || '') });
-  const grupos = agrupar(l).map(g => ({ k: g.k, items: g.items.map(conDir) }));
+  const grupos = agrupar(l, orden).map(g => ({ k: g.k, items: g.items.map(conDir) }));
   const ids = new Set(l.map(i => i.id));
-  const ordenTxt = $('#sOrden').selectedOptions[0].textContent.toLowerCase();
+  const ordenTxt = orden === S.orden ? $('#sOrden').selectedOptions[0].textContent.toLowerCase() : 'por sector y fecha de inicio de transacción';
   const filtros = [S.sect.length ? 'Sector: ' + S.sect.join(', ') : '', S.dir ? 'Director: ' + titulo(S.dir) : '', S.tipo ? 'Iniciativa: ' + S.tipo : '', S.fase ? 'Fase: ' + S.fase : '', S.adendas ? '' : 'Sin adendas', S.q ? `Búsqueda: «${S.q}»` : ''].filter(Boolean);
   const monto = l.reduce((a, i) => a + (i.monto || 0), 0);
   const desc = `${S.anio === 'todos' ? 'Toda la cartera' : 'Proyectos en transacción durante ' + S.anio} · ${l.length} registros · US$ ${fmtM(monto)} MM · Orden: ${ordenTxt}${filtros.length ? ' · ' + filtros.join(' · ') : ''}`;
@@ -613,7 +613,7 @@ $('#fArchivo').addEventListener('change', async e => {
 });
 $('#bXlsx').onclick = async () => {
   if (!DATA) return toast('Primero cargue la cartera.');
-  try { await descargar(nombreArchivo('xlsx'), EXPORTAR.excel(vistaExport())); } catch (e) { toast('No se pudo generar el Excel: ' + e.message); }
+  try { await descargar(nombreArchivo('xlsx'), EXPORTAR.excel(vistaExport('sector'))); } catch (e) { toast('No se pudo generar el Excel: ' + e.message); }
 };
 $('#bBase').onclick = async () => {
   if (!DATA) return toast('Primero cargue la cartera.');
